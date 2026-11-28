@@ -66,14 +66,51 @@
     calc.addEventListener('input', upd); upd();
   }
 
-  // форма заявки: данные никуда не отправляются
+  // подменю каталога: не схлопывается, пока курсор идёт к пунктам
+  document.querySelectorAll('.has-sub').forEach(function (item) {
+    var timer;
+    item.addEventListener('mouseenter', function () {
+      clearTimeout(timer);
+      item.classList.add('sub-open');
+    });
+    item.addEventListener('mouseleave', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { item.classList.remove('sub-open'); }, 280);
+    });
+  });
+
+  // форма заявки: открывает Telegram с текстом, на сайте ничего не хранится
   var form = document.querySelector('form.order');
   if (form) form.addEventListener('submit', function (e) {
     e.preventDefault();
     var msg = form.querySelector('.form-msg');
     msg.hidden = false;
-    if (!form.checkValidity()) { msg.textContent = 'Заполните имя, контакт и подтвердите согласие.'; return; }
-    msg.textContent = 'Спасибо, ' + form.elements['name'].value + '! Онлайн-отправка заявок сейчас не работает — данные не были отправлены.';
-    form.reset();
+    if (!form.checkValidity()) {
+      msg.textContent = 'Заполните имя, контакт и подтвердите согласие.';
+      form.reportValidity();
+      return;
+    }
+    var name = form.elements['name'].value.trim();
+    var contact = form.elements['contact'].value.trim();
+    var request = (form.elements['msg'].value || '').trim();
+    var deadline = form.elements['deadline'] ? form.elements['deadline'].value : '';
+    var lines = [
+      'Заявка Ronin Props',
+      'Имя: ' + name,
+      'Telegram или Discord: ' + contact,
+      'Запрос: ' + (request || '—')
+    ];
+    if (deadline) lines.push('Дедлайн: ' + deadline);
+    var files = form.elements['ref'] && form.elements['ref'].files;
+    if (files && files.length) lines.push('Референс: прикрепите файл в чате Telegram.');
+    var text = lines.join('\n');
+    var url = 'https://t.me/sadovegig?text=' + encodeURIComponent(text);
+    msg.textContent = 'Открываем Telegram с текстом заявки. На сайте заявка не сохраняется.';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        msg.textContent = 'Текст заявки скопирован, открываем Telegram. На сайте заявка не сохраняется.';
+      }).catch(function () {});
+    }
+    window.open(url, '_blank', 'noopener');
   });
 })();
